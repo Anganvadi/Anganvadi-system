@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Anganwadi System - આંગણવાડી પોર્ટલ</title>
+  <script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
+<script src="https://cloudflare.com"></script>
 <style>
 * { box-sizing: border-box; font-family: sans-serif; }
 body { margin: 0; background: #fdf2f6; color: #333; }
@@ -60,6 +63,7 @@ th { background: #fce4ec; color: #880e4f; font-weight: bold; }
 <style id="printPageStyle">@page { size: A3 landscape; margin: 4mm; }</style>
 </head>
 <body>
+  <div id="recaptcha-container"></div>
 <div id="authSec" style="max-width:430px; margin:20px auto; padding:15px;">
     <div style="background:#880e4f; color:#fff; padding:18px; border-radius:12px 12px 0 0; text-align:center;">
         <h2 style="margin:0;">Anganwadi System</h2>
@@ -119,6 +123,9 @@ th { background: #fce4ec; color: #880e4f; font-weight: bold; }
         </div>
         <button class="logout-btn" onclick="logout()">🚪 લૉગઆઉટ</button>
     </div>
+  <div id="globalNoticeBox" class="hidden" style="background:#fff3cd; color:#856404; border-bottom:2px solid #ffeeba; padding:8px 12px; font-size:13px; font-weight:bold; text-align:center;">
+    📢 <span id="globalNoticeText"></span>
+</div>
     <div class="menu-grid no-print">
         <div class="menu-card active" onclick="openTab('tabHajri', this)"><span>📝</span>હાજરી</div>
         <div class="menu-card" onclick="openTab('tabPatrak4', this)"><span>📦</span>પત્રક-૪</div>
@@ -504,6 +511,19 @@ th { background: #fce4ec; color: #880e4f; font-weight: bold; }
             </div>
         </div>
         <div id="tabAdmin" class="hidden">
+          <div class="card" style="border: 1.5px solid #ad1457;">
+    <div class="card-title">📢 દરેક યુઝરની એપમાં નોટિફિકેશન મોકલો</div>
+    <input type="text" id="adminNoticeInput" placeholder="અહીં સૂચના લખો (ખાલી રાખી સેવ કરશો તો બંધ થશે)" style="margin-bottom:8px;">
+    <button class="btn btn-pink" onclick="saveAdminNotice()">📤 નોટિફિકેશન લાઈવ કરો</button>
+</div>
+<div class="card" style="border: 1.5px solid #1565c0;">
+    <div class="card-title">🔐 એડમિન મોબાઈલ નંબર અને પાસવર્ડ બદલો</div>
+    <div class="grid-2" style="margin-bottom:8px;">
+        <div><label>નવો એડમિન મોબાઈલ / ઈમેલ:</label><input type="text" id="newAdminId" placeholder="નવો મોબાઈલ નંબર"></div>
+        <div><label>નવો એડમિન પાસવર્ડ:</label><input type="text" id="newAdminPass" placeholder="નવો પાસવર્ડ"></div>
+    </div>
+    <button class="btn btn-blue" onclick="saveAdminCreds()">💾 એડમિન વિગતો અપડેટ કરો</button>
+</div>
             <div class="card">
                 <div class="card-title">👑 એડમિન પેનલ - રજિસ્ટર્ડ આંગણવાડી કેન્દ્રો</div>
                 <div class="tbl-wrap">
@@ -1154,6 +1174,179 @@ async function loadAdmin() {
     ltb.innerHTML = "";
     logs.forEach(l => ltb.innerHTML += `<tr><td>${l.code}</td><td>${l.awc}</td><td>${l.name}</td><td>${l.mob}</td><td>${l.time}</td></tr>`);
 }
+  const firebaseConfig = {
+  apiKey: "AIzaSyB35-U9u54SoDG_kgTgGOlmFOm6kGPRpvg",
+  authDomain: "https://firebaseapp.com",
+  databaseURL: "https://firebaseio.com",
+  projectId: "anganvadi-patrak",
+  storageBucket: "anganvadi-patrak.firebasestorage.app",
+  messagingSenderId: "771615093560",
+  appId: "1:771615093560:web:71357e42f153eeebb387cd"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const LIVE_DB = "https://firebaseio.com";
+
+dbGet = async function(p) {
+    try {
+        const r = await fetch(`${LIVE_DB}/${p}.json`);
+        const d = await r.json();
+        if (d !== null) { localStorage.setItem("aw6_" + p, JSON.stringify(d)); return d; }
+    } catch (e) {}
+    return JSON.parse(localStorage.getItem("aw6_" + p) || "null");
+};
+dbSet = async function(p, d) {
+    localStorage.setItem("aw6_" + p, JSON.stringify(d));
+    try { await fetch(`${LIVE_DB}/${p}.json`, { method: 'PUT', body: JSON.stringify(d) }); } catch (e) {}
+};
+
+let confirmResReg = null, confirmResFp = null;
+function initRecaptcha() {
+    if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
+    }
+}
+
+sendOTP = async function(type) {
+    const c = (await dbGet("centers")) || {};
+    initRecaptcha();
+    if (type === 'reg') {
+        const dist = document.getElementById('regDist').value.trim(), tal = document.getElementById('regTal').value.trim();
+        const code = document.getElementById('regCode').value.trim(), awc = document.getElementById('regAwc').value.trim();
+        const name = document.getElementById('regName').value.trim(), mob = document.getElementById('regMobile').value.trim();
+        const pass = document.getElementById('regPass').value.trim();
+        if (!dist || !tal || !code || !awc || !name || mob.length !== 10 || !pass) return alert("તમામ વિગતો અને ૧૦ અંકનો મોબાઈલ નંબર નાખો.");
+        for (let k in c) {
+            if (c[k].mob === mob) return alert("આ મોબાઈલ નંબર પહેલેથી રજિસ્ટર છે!");
+            if (c[k].code.toLowerCase() === code.toLowerCase()) return alert("આ AWC કોડ પહેલેથી રજિસ્ટર છે!");
+            if (c[k].awc.trim().toLowerCase() === awc.toLowerCase()) return alert("આ આંગણવાડી કેન્દ્રનું નામ પહેલેથી રજિસ્ટર છે!");
+        }
+        try {
+            confirmResReg = await firebase.auth().signInWithPhoneNumber("+91" + mob, window.recaptchaVerifier);
+            document.getElementById('otpBox').classList.remove('hidden');
+            document.getElementById('otpMsg').innerText = `મોબાઈલ +91 ${mob} પર અસલી SMS OTP મોકલવામાં આવ્યો છે.`;
+        } catch (err) { alert("OTP મોકલવામાં ભૂલ: " + err.message); }
+    } else {
+        const mob = document.getElementById('fpMobile').value.trim();
+        if (!c[mob]) return alert("આ મોબાઈલ નંબર રજિસ્ટર થયેલ નથી!");
+        try {
+            confirmResFp = await firebase.auth().signInWithPhoneNumber("+91" + mob, window.recaptchaVerifier);
+            document.getElementById('fpOtpBox').classList.remove('hidden');
+            document.getElementById('fpOtpMsg').innerText = `મોબાઈલ +91 ${mob} પર પાસવર્ડ રીસેટ OTP મોકલ્યો છે.`;
+        } catch (err) { alert("OTP મોકલવામાં ભૂલ: " + err.message); }
+    }
+};
+
+verifyReg = async function() {
+    const code = document.getElementById('inOtp').value.trim();
+    if (!confirmResReg || !code) return alert("પહેલા OTP મેળવો અને દાખલ કરો.");
+    try {
+        await confirmResReg.confirm(code);
+        const mob = document.getElementById('regMobile').value.trim();
+        const c = (await dbGet("centers")) || {};
+        c[mob] = {
+            dist: document.getElementById('regDist').value.trim(), tal: document.getElementById('regTal').value.trim(),
+            code: document.getElementById('regCode').value.trim(), awc: document.getElementById('regAwc').value.trim(),
+            name: document.getElementById('regName').value.trim(), mob, pass: document.getElementById('regPass').value.trim()
+        };
+        await dbSet("centers", c);
+        alert("રજિસ્ટ્રેશન સફળ! હવે લૉગિન કરો."); toggleAuth('login');
+    } catch (e) { alert("ખોટો OTP! ફરી પ્રયાસ કરો."); }
+};
+
+resetPassword = async function() {
+    const code = document.getElementById('fpInOtp').value.trim(), newP = document.getElementById('fpNewPass').value.trim();
+    if (!confirmResFp || !code || !newP) return alert("OTP અને નવો પાસવર્ડ બંને નાખો.");
+    try {
+        await confirmResFp.confirm(code);
+        const mob = document.getElementById('fpMobile').value.trim(), c = (await dbGet("centers")) || {};
+        c[mob].pass = newP;
+        await dbSet("centers", c);
+        alert("પાસવર્ડ બદલાઈ ગયો છે! હવે નવા પાસવર્ડથી લૉગિન કરો."); toggleAuth('login');
+    } catch (e) { alert("ખોટો OTP!"); }
+};
+
+loginUser = async function() {
+    const id = document.getElementById('loginMobile').value.trim(), pass = document.getElementById('loginPass').value.trim();
+    const adm = (await dbGet("admin_creds")) || { id: "9999999999", pass: "admin123" };
+    if ((id.toLowerCase() === ADMIN_EMAIL.toLowerCase() || id === adm.id) && pass === adm.pass) {
+        curUser = { role: "admin", dist: "-", tal: "-", code: "ADMIN", awc: "એડમિન પોર્ટલ", name: "Admin", mob: adm.id };
+        localStorage.setItem("aw_saved_session", JSON.stringify(curUser));
+        return startApp();
+    }
+    const c = (await dbGet("centers")) || {};
+    if (c[id] && c[id].pass === pass) {
+        curUser = { role: "user", ...c[id] };
+        localStorage.setItem("aw_saved_session", JSON.stringify(curUser));
+        const logs = (await dbGet("login_logs")) || [];
+        logs.unshift({ code: curUser.code, awc: curUser.awc, name: curUser.name, mob: curUser.mob, time: new Date().toLocaleString('en-GB') });
+        await dbSet("login_logs", logs.slice(0, 100));
+        startApp();
+    } else alert("મોબાઈલ નંબર અથવા પાસવર્ડ ખોટો છે!");
+};
+
+const oldLogout = logout;
+logout = function() {
+    localStorage.removeItem("aw_saved_session");
+    oldLogout();
+};
+
+const origStartApp = startApp;
+startApp = async function() {
+    await origStartApp();
+    const notice = await dbGet("admin_notice");
+    const box = document.getElementById('globalNoticeBox');
+    if (notice && notice.trim() !== "") {
+        document.getElementById('globalNoticeText').innerText = notice;
+        box.classList.remove('hidden');
+    } else { box.classList.add('hidden'); }
+};
+
+const oldLoadAdmin = loadAdmin;
+loadAdmin = async function() {
+    await oldLoadAdmin();
+    const notice = await dbGet("admin_notice");
+    if (notice && document.getElementById('adminNoticeInput')) document.getElementById('adminNoticeInput').value = notice;
+    const adm = await dbGet("admin_creds");
+    if (adm && document.getElementById('newAdminId')) document.getElementById('newAdminId').value = adm.id;
+};
+
+async function saveAdminNotice() {
+    const msg = document.getElementById('adminNoticeInput').value.trim();
+    await dbSet("admin_notice", msg);
+    alert(msg ? "નોટિફિકેશન દરેક યુઝરની એપમાં લાઈવ થઈ ગઈ છે!" : "નોટિફિકેશન બંધ કરવામાં આવી છે.");
+}
+
+async function saveAdminCreds() {
+    const newId = document.getElementById('newAdminId').value.trim(), newPass = document.getElementById('newAdminPass').value.trim();
+    if (!newId || !newPass) return alert("નવો મોબાઈલ નંબર અને પાસવર્ડ બંને નાખો.");
+    await dbSet("admin_creds", { id: newId, pass: newPass });
+    alert("એડમિન મોબાઈલ નંબર અને પાસવર્ડ બદલાઈ ગયા છે! હવે નવી વિગતથી લૉગિન થશે.");
+}
+
+printSection = function(size) {
+    const activeTab = ['tabPatrak4','tabAllPatrak4','tabShak','tabFruit','tabMasala','tabLabharthi'].find(id => !document.getElementById(id).classList.contains('hidden'));
+    const targetMap = { tabPatrak4: 'printJumboArea', tabAllPatrak4: 'allPatrak4Tbl', tabShak: 'shakPrintBox', tabFruit: 'fruitPrintBox', tabMasala: 'masalaPrintBox', tabLabharthi: 'labharthiTbl' };
+    const el = document.getElementById(targetMap[activeTab]);
+    if (el && typeof html2pdf !== 'undefined') {
+        const opt = {
+            margin: 5,
+            filename: `${activeTab}_${curUser.code}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: size === 'A3' ? 'a3' : 'a4', orientation: size === 'A3' ? 'landscape' : 'portrait' }
+        };
+        html2pdf().set(opt).from(el).save();
+    } else {
+        window.print();
+    }
+};
+
+window.addEventListener('DOMContentLoaded', async () => {
+    const saved = localStorage.getItem("aw_saved_session");
+    if (saved) {
+        try { curUser = JSON.parse(saved); await startApp(); } catch (e) {}
+    }
+});
 </script>
 </body>
 </html>
