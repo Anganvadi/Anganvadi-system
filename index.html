@@ -488,7 +488,7 @@ th { background: #fce4ec; color: #880e4f; font-weight: bold; }
                             <tr><td><b>બુધવાર</b></td><td>વેજીટેબલ ચણા પુલાવ</td><td>-</td><td>50g</td><td>-</td><td>20g</td><td>-</td><td>10g</td><td>7g</td><td>-</td></tr>
                             <tr><td><b>ગુરુવાર</b></td><td>લચકા મગ અને આલુ-પરાઠા</td><td>50g</td><td>-</td><td>15g</td><td>-</td><td>-</td><td>20g</td><td>7g</td><td>-</td></tr>
                             <tr><td><b>શુક્રવાર</b></td><td>વેજીટેબલ ખીચડી</td><td>-</td><td><b>50g</b></td><td>-</td><td>-</td><td>20g</td><td>10g</td><td>7g</td><td>-</td></tr>
-                            <tr><td><b>શનિવાર</b></td><td>દૂધી-ભાજીના થેપલા અને ગ્રેવીવાળા ચણા</td><td>50g</td><td>-</td><td>-</td><td><b>20g</b></td><td>-</td><td>15g</td><td>8g</td><td>-</td></tr>
+                            <tr><td><b>શનિવાર</b></td><td>દૂધી-ભાજીના થેપલા અને ગ્રેવીવાળા ચણા</td><td>50g</td><td>-</td><td>-</td><td><b>15g</b></td><td>-</td><td>15g</td><td>8g</td><td>-</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -546,9 +546,13 @@ const ALL_ITEMS = [
     { id: 'oil', name: 'તેલ' }, { id: 'shak', name: 'શાક' }, { id: 'tal', name: 'તલ' }, { id: 'gol', name: 'ગોળ' }
 ];
 const JUMBO_6 = [
-    { id: 'tuver', name: 'દાળ (તુવેર દાળ)', c: 5 }, { id: 'rice', name: 'ચોખા', c: 9 },
-    { id: 'wheat', name: 'ઘઉં', c: 13 }, { id: 'oil', name: 'તેલ', c: 17 },
-    { id: 'chana', name: 'ચણા', c: 21 }, { id: 'mug', name: 'મગ', c: 25 }
+    { id: 'tuver', name: 'દાળ (તુવેર દાળ)', c: 5 }, 
+    { id: 'rice', name: 'ચોખા', c: 9 },
+    { id: 'wheat', name: 'ઘઉં', c: 13 }, 
+    { id: 'oil', name: 'તેલ', c: 17 },
+    { id: 'chana', name: 'ચણા', c: 21 }, 
+    { id: 'mug', name: 'મગ', c: 25 },
+    { id: 'chanalot', name: 'ચણા દાળનો લોટ', c: 29 }
 ];
 const GUJ_MONTHS = {
     "01": "જાન્યુઆરી", "02": "ફેબ્રુઆરી", "03": "માર્ચ", "04": "એપ્રિલ",
@@ -563,7 +567,7 @@ const MENU_GRAMS = {
     3: { m: { wheat: 30, mug: 10, oil: 5, tal: 5, gol: 10 }, n: { rice: 50, chana: 20, shak: 10, oil: 7 } },
     4: { m: { rice: 30, chanalot: 10, oil: 5, tal: 7 }, n: { wheat: 50, mug: 15, shak: 20, oil: 7 } },
     5: { m: { wheat: 30, chana: 10, oil: 5, shak: 5, tal: 5 }, n: { rice: 50, tuver: 20, shak: 10, oil: 7 } },
-    6: { m: { wheat: 30, mug: 10, oil: 5, tal: 7, gol: 10 }, n: { wheat: 50, chana: 20, shak: 15, oil: 8 } }
+    6: { m: { wheat: 30, mug: 10, oil: 5, tal: 7, gol: 10 }, n: { wheat: 50, chana: 15, shak: 15, oil: 8 } }
 };
 
 let curUser = null, genOtp = null, fpOtp = null;
@@ -1137,8 +1141,7 @@ async function renderJumboPatrak4(m, hajri, stock) {
         const dow = new Date(dtStr).getDay();
 
         if (r.hol || dow === 0) {
-            rowsHtml += `<tr style="background:#fff8e1;"><td><b>${d}</b></td><td colspan="31" style="text-align:center; font-weight:bold; color:#bf360c; letter-spacing:1px;">${r.hol || "રવિવાર (જાહેર રજા)"}</td></tr>`;
-            continue;
+            rowsHtml += `<tr style="background:#fff8e1;"><td><b>${d}</b></td><td colspan="35" style="text-align:center; font-weight:bold; color:#bf360c; letter-spacing:1px;">${r.hol || "રવિવાર (જાહેર રજા)"}</td></tr>`;
         }
 
         const mt = r.mb + r.mg, nt = r.nb + r.ng, ga = mt + nt;
@@ -1150,12 +1153,12 @@ async function renderJumboPatrak4(m, hajri, stock) {
             const mG = Math.round((menu.m[it.id] || 0) * mt);
             const nG = Math.round((menu.n[it.id] || 0) * nt);
             const uG = mG + nG;
-            if (uG > 0) {
+                        if (uG > 0) {
                 bal[it.id] = bal[it.id] - uG;
                 sumM[it.id] += mG; sumN[it.id] += nG; sumU[it.id] += uG;
                 tr += `<td>${mG}</td><td>${nG}</td><td>${uG}</td><td><b>${bal[it.id]}</b></td>`;
             } else {
-                tr += `<td>0</td><td>0</td><td>0</td><td><b>${bal[it.id]}</b></td>`;
+                tr += `<td>0</td><td>0</td><td>0</td><td>0</td>`;
             }
         });
         tr += `</tr>`;
