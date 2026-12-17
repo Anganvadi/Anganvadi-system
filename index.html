@@ -1140,8 +1140,9 @@ async function renderJumboPatrak4(m, hajri, stock) {
         const r = hajri[dtStr] || { mb: 0, mg: 0, nb: 0, ng: 0, hol: "" };
         const dow = new Date(dtStr).getDay();
 
-        if (r.hol || dow === 0) {
+                if (r.hol || dow === 0) {
             rowsHtml += `<tr style="background:#fff8e1;"><td><b>${d}</b></td><td colspan="35" style="text-align:center; font-weight:bold; color:#bf360c; letter-spacing:1px;">${r.hol || "રવિવાર (જાહેર રજા)"}</td></tr>`;
+            continue;
         }
 
         const mt = r.mb + r.mg, nt = r.nb + r.ng, ga = mt + nt;
